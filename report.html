@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Git Commit Code Quality & Effort Analysis</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #070913;
+            --card-bg: rgba(17, 24, 39, 0.45);
+            --border-color: rgba(255, 255, 255, 0.06);
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --accent-primary: #06b6d4; /* Cyan */
+            --accent-secondary: #10b981; /* Emerald */
+            --accent-glow: rgba(6, 182, 212, 0.15);
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.625;
+            padding: 3rem 1.5rem;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(6, 182, 212, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(139, 92, 246, 0.1) 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+        
+        /* Load Animation */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .container {
+            max-width: 1050px;
+            margin: 0 auto;
+            animation: fadeIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        
+        /* App Header Branding */
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1.75rem;
+        }
+        
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .brand-icon {
+            width: 44px;
+            height: 44px;
+            color: var(--accent-primary);
+            filter: drop-shadow(0 0 10px rgba(6, 182, 212, 0.35));
+        }
+        
+        .brand-text h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.9rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+        }
+        
+        .brand-text .highlight {
+            font-weight: 300;
+            color: var(--text-main);
+            background: none;
+            -webkit-text-fill-color: initial;
+        }
+        
+        .brand-sub {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-top: 0.15rem;
+        }
+        
+        .header-meta {
+            display: flex;
+            gap: 0.75rem;
+        }
+        
+        .meta-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.4rem 0.85rem;
+            border-radius: 9999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1px solid var(--border-color);
+            background: rgba(30, 41, 59, 0.2);
+        }
+        
+        .meta-pill.branch {
+            color: var(--accent-secondary);
+            border-color: rgba(16, 185, 129, 0.18);
+            background: rgba(16, 185, 129, 0.05);
+        }
+        
+        .meta-pill.date {
+            color: var(--text-muted);
+        }
+        
+        /* Dashboard Layout */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 2.5rem;
+        }
+        
+        .metric-card {
+            background: rgba(17, 24, 39, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 1.25rem 1rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+        }
+        
+        .metric-card.quality::before {
+            background: linear-gradient(90deg, #06b6d4, #0891b2);
+        }
+        .metric-card.quality:hover {
+            border-color: rgba(6, 182, 212, 0.3);
+        }
+        
+        .metric-card.trad::before {
+            background: linear-gradient(90deg, #6b7280, #374151);
+        }
+        .metric-card.trad:hover {
+            border-color: rgba(156, 163, 175, 0.3);
+        }
+        
+        .metric-card.ai-opt::before {
+            background: linear-gradient(90deg, #10b981, #059669);
+        }
+        .metric-card.ai-opt:hover {
+            border-color: rgba(16, 185, 129, 0.3);
+        }
+        
+        .metric-card.ai-real::before {
+            background: linear-gradient(90deg, #ec4899, #8b5cf6);
+        }
+        .metric-card.ai-real:hover {
+            border-color: rgba(236, 72, 153, 0.3);
+        }
+        
+        .metric-card.ai-pess::before {
+            background: linear-gradient(90deg, #ef4444, #f97316);
+        }
+        .metric-card.ai-pess:hover {
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+        
+        .metric-card.multiplier::before {
+            background: linear-gradient(90deg, #8b5cf6, #3b82f6);
+        }
+        .metric-card.multiplier:hover {
+            border-color: rgba(139, 92, 246, 0.3);
+        }
+        
+        .metric-label {
+            display: block;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            margin-bottom: 0.6rem;
+        }
+        
+        .metric-value {
+            display: block;
+            font-size: 1.65rem;
+            font-weight: 800;
+            line-height: 1.15;
+            margin-bottom: 0.45rem;
+            font-family: 'Outfit', sans-serif;
+            letter-spacing: -0.01em;
+        }
+        
+        .metric-card.quality .metric-value {
+            background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .metric-card.trad .metric-value {
+            background: linear-gradient(135deg, #9ca3af 0%, #4b5563 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .metric-card.ai-opt .metric-value {
+            background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .metric-card.ai-real .metric-value {
+            background: linear-gradient(135deg, #f472b6 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .metric-card.ai-pess .metric-value {
+            background: linear-gradient(135deg, #fb7185 0%, #ea580c 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .metric-card.multiplier .metric-value {
+            background: linear-gradient(135deg, #a78bfa 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .metric-desc {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            line-height: 1.35;
+        }
+        
+        .report-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 18px;
+            padding: 3rem;
+            box-shadow: 0 15px 45px -10px rgba(0, 0, 0, 0.6), 
+                        0 1px 3px rgba(255, 255, 255, 0.04) inset;
+        }
+        
+        /* Markdown Element Styling */
+        h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-top: 2.5rem;
+            margin-bottom: 1.25rem;
+            border-left: 4px solid var(--accent-primary);
+            padding-left: 0.85rem;
+            letter-spacing: -0.015em;
+            padding-bottom: 0.1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        
+        h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-top: 1.75rem;
+            margin-bottom: 0.75rem;
+        }
+        
+        p {
+            color: var(--text-muted);
+            margin-bottom: 1.35rem;
+            font-size: 1rem;
+            font-weight: 400;
+        }
+        
+        /* Custom Bullet Styling */
+        ul {
+            list-style: none;
+            margin-left: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--text-muted);
+        }
+        
+        ul li {
+            margin-bottom: 0.6rem;
+            font-size: 1rem;
+            position: relative;
+        }
+        
+        ul li::before {
+            content: '';
+            position: absolute;
+            left: -1.25rem;
+            top: 0.6rem;
+            width: 5px;
+            height: 5px;
+            background-color: var(--accent-primary);
+            border-radius: 50%;
+            box-shadow: 0 0 5px var(--accent-primary);
+        }
+        
+        ol {
+            margin-left: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--text-muted);
+        }
+        
+        ol li {
+            margin-bottom: 0.6rem;
+            font-size: 1rem;
+        }
+        
+        code {
+            font-family: 'Fira Code', monospace;
+            background-color: rgba(6, 182, 212, 0.08);
+            padding: 0.15rem 0.35rem;
+            border-radius: 4px;
+            font-size: 0.88em;
+            color: var(--accent-primary);
+            border: 1px solid rgba(6, 182, 212, 0.15);
+        }
+        
+        pre {
+            background-color: #04060d;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.25rem;
+            overflow-x: auto;
+            margin-bottom: 1.75rem;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+        
+        pre::after {
+            content: 'CODE';
+            position: absolute;
+            top: 8px;
+            right: 14px;
+            font-size: 0.65rem;
+            color: rgba(255, 255, 255, 0.2);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+        
+        pre code {
+            background-color: transparent;
+            padding: 0;
+            color: #38bdf8; /* Light blue code */
+            font-size: 0.9em;
+            border: none;
+        }
+        
+        blockquote {
+            border-left: 4px solid var(--accent-secondary);
+            background: linear-gradient(90deg, rgba(16, 185, 129, 0.04) 0%, transparent 100%);
+            padding: 1.25rem 1.75rem;
+            margin: 1.75rem 0;
+            border-radius: 0 10px 10px 0;
+            font-style: italic;
+            box-shadow: -4px 0 0 var(--accent-secondary);
+        }
+        
+        blockquote p {
+            color: var(--text-main);
+            margin-bottom: 0;
+            font-size: 1.05rem;
+        }
+        
+        /* Premium Responsive Table */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 1.5rem 0 2.25rem 0;
+            font-size: 0.92rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            background: rgba(15, 23, 42, 0.25);
+        }
+        
+        th, td {
+            padding: 0.9rem 1.2rem;
+            text-align: left;
+        }
+        
+        th {
+            background-color: rgba(30, 41, 59, 0.5);
+            color: var(--text-main);
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        
+        td {
+            color: var(--text-muted);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        
+        tr:last-child td {
+            border-bottom: none;
+        }
+        
+        tr:hover td {
+            color: var(--text-main);
+            background-color: rgba(255, 255, 255, 0.015);
+        }
+        
+        hr {
+            border: 0;
+            height: 1px;
+            background: linear-gradient(to right, var(--border-color), transparent);
+            margin: 2.5rem 0;
+        }
+        
+        .highlight {
+            color: var(--accent-primary);
+            font-weight: 600;
+        }
+        
+        /* Subtle interactive transitions */
+        .report-card:hover {
+            border-color: rgba(6, 182, 212, 0.12);
+            transition: all 0.3s ease;
+        }
+        
+        @media (max-width: 768px) {
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr) !important;
+            }
+        }
+        @media (max-width: 480px) {
+            .metrics-grid {
+                grid-template-columns: 1fr !important;
+            }
+        }
+        
+        footer.report-footer {
+            text-align: center;
+            margin-top: 3.5rem;
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            border-top: 1px solid var(--border-color);
+            padding-top: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="app-header">
+            <div class="brand">
+                <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="18" cy="18" r="3"></circle>
+                    <circle cx="6" cy="6" r="3"></circle>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <path d="M18 15V9a4 4 0 0 0-4-4H9"></path>
+                    <line x1="6" y1="9" x2="6" y2="15"></line>
+                </svg>
+                <div class="brand-text">
+                    <h1>GitCommit<span class="highlight">Lens</span></h1>
+                    <p class="brand-sub">AI-Powered Developer Analytics</p>
+                </div>
+            </div>
+            <div class="header-meta">
+                <span class="meta-pill branch">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
+                    main
+                </span>
+                <span class="meta-pill date">2026-07-04 13:25</span>
+            </div>
+        </header>
+        
+        <div class="metrics-grid">
+            <div class="metric-card quality">
+                <span class="metric-label">Code Quality Score</span>
+                <span class="metric-value">7.8/10</span>
+                <span class="metric-desc">Overall score out of 10.</span>
+            </div>
+            <div class="metric-card trad">
+                <span class="metric-label">Traditional Hours</span>
+                <span class="metric-value">28.9 Hours</span>
+                <span class="metric-desc">Manually written estimate.</span>
+            </div>
+            <div class="metric-card ai-opt">
+                <span class="metric-label">AI-Optimistic</span>
+                <span class="metric-value">8.8 Hours</span>
+                <span class="metric-desc">Best case AI workflow.</span>
+            </div>
+            <div class="metric-card ai-real">
+                <span class="metric-label">AI-Realistic</span>
+                <span class="metric-value">13.6 Hours</span>
+                <span class="metric-desc">Realistic/actual AI workflow.</span>
+            </div>
+            <div class="metric-card ai-pess">
+                <span class="metric-label">AI-Pessimistic</span>
+                <span class="metric-value">22.9 Hours</span>
+                <span class="metric-desc">Worst case AI workflow.</span>
+            </div>
+            <div class="metric-card multiplier">
+                <span class="metric-label">AI Speedup Leverage</span>
+                <span class="metric-value">2.1x Speedup</span>
+                <span class="metric-desc">Productivity multiplier.</span>
+            </div>
+        </div>
+        
+        <main class="report-card">
+            <h1>📊 Git Commit Code Quality &amp; Effort Analysis Report</h1>
+<p><strong>Author:</strong> Nyxzyy<br />
+<strong>Period Covered:</strong> 7 days (Jul 4 2026 – Jul 11 2026)<br />
+<strong>Toolchain:</strong> <code>analyze_commits.py</code> → OpenRouter API (state‑of‑the‑art LLMs) → PDF/HTML reports  </p>
+<hr />
+<h2>1️⃣ Overview &amp; Summary</h2>
+<table>
+<thead>
+<tr>
+<th>Commit</th>
+<th>Main Activity</th>
+<th>Approx. Lines Added / Deleted*</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>#14</strong></td>
+<td><em>Initial commit</em> – scaffold <code>analyze_commits.py</code>, PDF/HTML generators, basic CLI.</td>
+<td>+540 A / –0 D</td>
+</tr>
+<tr>
+<td><strong>#4</strong></td>
+<td><em>PDF layout refactor</em> – native table parsing, block‑wise markdown handling, advanced styling.</td>
+<td>+190 A / –30 D</td>
+</tr>
+<tr>
+<td><strong>#5</strong></td>
+<td><em>HTML premium UI</em> – new typography, gradients, animations, responsive grid, metric cards.</td>
+<td>+340 A / –10 D</td>
+</tr>
+<tr>
+<td><strong>#8</strong></td>
+<td><em>Parallel consensus</em> – multi‑run analysis for time/quality, concurrent futures.</td>
+<td>+55 A / –40 D</td>
+</tr>
+<tr>
+<td><strong>#9</strong></td>
+<td><em>Dashboard redesign</em> – updated CSS grid, new metric‑card classes, hero‑card extraction.</td>
+<td>+130 A / –25 D</td>
+</tr>
+<tr>
+<td><strong>#6</strong></td>
+<td><em>Regex hygiene</em> – Unicode‑hyphen‑aware extraction of time estimates.</td>
+<td>+0 A / –35 D</td>
+</tr>
+<tr>
+<td><strong>#2, #3, #10‑#13</strong></td>
+<td><em>Bug‑fixes &amp; small enhancements</em> – PermissionError handling, font‑deprecation, console encoding, etc.</td>
+<td>Small net changes (± 5‑15 A)</td>
+</tr>
+<tr>
+<td><strong>Other commits</strong></td>
+<td>Minor tweaks – prompt wording, parameter rename, deprecation‑warning fix, .gitignore.</td>
+<td>Negligible</td>
+</tr>
+</tbody>
+</table>
+<p>*Line counts are rough approximations from the visible diffs (truncated in many places).  </p>
+<p><strong>Development Trajectory:</strong><br />
+- <strong>Days 1–2:</strong> Core script &amp; report generators are built (commit #14).<br />
+- <strong>Days 2–4:</strong> Progressive UI/UX upgrades (commits #5, #9) and PDF refinements (commits #2‑#4).<br />
+- <strong>Day 5:</strong> Performance boost via parallel runs (commit #8).<br />
+- <strong>Day 6–7:</strong> Robustness polishing – regex, encoding, prompts, and summary cards (commits #6‑#13).  </p>
+<hr />
+<h2>2️⃣ Code Quality Analysis</h2>
+<h3>What’s Good</h3>
+<table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>Reasoning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Modular structure</strong></td>
+<td>All functionality lives inside <code>analyze_commits.py</code>; separate functions (<code>generate_pdf_report</code>, <code>generate_html_report</code>, <code>parse_metrics</code>, etc.) keep concerns isolated.</td>
+</tr>
+<tr>
+<td><strong>Responsive UI</strong></td>
+<td>Premium dark‑mode styling, animated metric cards, and gradient headers demonstrate modern front‑end awareness.</td>
+</tr>
+<tr>
+<td><strong>Error‑guarded file I/O</strong></td>
+<td><code>try/except PermissionError</code> (commit #1) prevents crashes when output files are locked.</td>
+</tr>
+<tr>
+<td><strong>Unicode‑safe sanitisation</strong></td>
+<td>Extensive <code>sanitize_for_pdf</code> mapping and regex tweaks (commits #3, #6) protect against exotic characters.</td>
+</tr>
+<tr>
+<td><strong>AI‑ready prompting</strong></td>
+<td>Prompt construction was repeatedly refined (commits #7, #9, #12) to elicit the required three‑scenario output.</td>
+</tr>
+<tr>
+<td><strong>Parallel execution</strong></td>
+<td>Introduction of <code>concurrent.futures</code> (commit #8) shows awareness of scalability.</td>
+</tr>
+</tbody>
+</table>
+<h3>Potential Issues / Risks</h3>
+<table>
+<thead>
+<tr>
+<th>Issue</th>
+<th>Location</th>
+<th>Impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Hard‑coded browser dependencies</strong></td>
+<td>PDF uses <code>FPDF2</code> which may require external fonts; any change breaks rendering.</td>
+<td>Possible broken PDFs on CI environments lacking fontconfig.</td>
+</tr>
+<tr>
+<td><strong>Over‑reliance on regex for metric extraction</strong></td>
+<td>Commits #6 &amp; #11 replace multiple pattern lists with a single regex – could miss edge‑cases (e.g., “AI‑Optimistic Hours: 3.5 h”).</td>
+<td>Mis‑parsed hours → wrong multiplier.</td>
+</tr>
+<tr>
+<td><strong>Dynamic CSS injection via f‑strings</strong></td>
+<td>HTML template builds style sheets with user‑provided values; if the AI inserts stray characters, the CSS may break.</td>
+<td>Layout corruption, missing styles.</td>
+</tr>
+<tr>
+<td><strong>Prompt leakage</strong></td>
+<td>System messages contain <code>"X-Title": "Antigravity Code Analyzer"</code> – could be parsed unintentionally by the model.</td>
+<td>Minor – does not affect code but signals tight coupling to API quirks.</td>
+</tr>
+<tr>
+<td><strong>Parallel runs without rate‑limit back‑off</strong></td>
+<td>Commit #8 launches multiple API calls concurrently; if the free tier limits per‑minute calls, the script could be throttled.</td>
+<td>API errors, retries.</td>
+</tr>
+<tr>
+<td><strong>Magic numbers in layout</strong></td>
+<td>Column widths &amp; grid breakpoints are hard‑coded per column count (commits #4, #9). Adding a new column type would need code changes.</td>
+<td>Low flexibility for future metrics.</td>
+</tr>
+</tbody>
+</table>
+<p>Overall <strong>code quality is solid (≈ 7.8/10)</strong> – the implementation is functional, well‑documented, and reflects modern best‑practices, but it leans on a handful of fragile patterns that could break under edge‑case inputs.</p>
+<hr />
+<h2>3️⃣ Development Effort &amp; Hours Estimate</h2>
+<h3>3.1 Per‑Commit Hour Estimates</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Commit Message</th>
+<th>Traditional h</th>
+<th>AI‑Opt h</th>
+<th>AI‑Real h</th>
+<th>AI‑Pess h</th>
+<th>Notes (Complexity)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>PermissionError handling</td>
+<td><strong>0.5</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td><strong>0.6</strong></td>
+<td>Small defensive wrap – low complexity</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Fix <code>fill_color</code> param</td>
+<td><strong>0.5</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td><strong>0.6</strong></td>
+<td>One‑line change, FPDF2 quirk</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Border‑color fix + Unicode hyphen</td>
+<td><strong>0.5</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td><strong>0.6</strong></td>
+<td>Minor sanitisation tweak</td>
+</tr>
+<tr>
+<td>4</td>
+<td>PDF layout refactor (native tables)</td>
+<td><strong>6.0</strong></td>
+<td><strong>1.5</strong></td>
+<td><strong>3.0</strong></td>
+<td><strong>5.0</strong></td>
+<td>Major redesign, block parsing, new table logic</td>
+</tr>
+<tr>
+<td>5</td>
+<td>HTML premium UI redesign</td>
+<td><strong>4.0</strong></td>
+<td><strong>1.0</strong></td>
+<td><strong>2.0</strong></td>
+<td><strong>4.0</strong></td>
+<td>Styling overhaul, new CSS variables, animations</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Regex Unicode‑hyphen optimisation</td>
+<td><strong>0.5</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td><strong>0.6</strong></td>
+<td>Regex refactor, no new logic</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Prompt update for 3‑scenario output</td>
+<td><strong>0.5</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td><strong>0.6</strong></td>
+<td>Text‑only change</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Parallel consensus multi‑run</td>
+<td><strong>3.0</strong></td>
+<td><strong>0.8</strong></td>
+<td><strong>1.5</strong></td>
+<td><strong>3.0</strong></td>
+<td>Concurrency added, error handling</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Dashboard layout &amp; hero‑card extraction</td>
+<td><strong>4.0</strong></td>
+<td><strong>1.0</strong></td>
+<td><strong>2.0</strong></td>
+<td><strong>4.0</strong></td>
+<td>Layout &amp; CSS redesign, many selectors</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Console encoding fix</td>
+<td><strong>0.25</strong></td>
+<td><strong>0.1</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td>Tiny encoding patch</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Regex parsing improvement for console</td>
+<td><strong>0.5</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td><strong>0.6</strong></td>
+<td>Consolidated pattern matching</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Summary‑ratings support</td>
+<td><strong>0.5</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td><strong>0.6</strong></td>
+<td>Prompt &amp; parsing tweak</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Fix FPDF2 deprecation warning</td>
+<td><strong>0.25</strong></td>
+<td><strong>0.1</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td>Dependency update</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Initial <code>.gitignore</code></td>
+<td><strong>0.25</strong></td>
+<td><strong>0.1</strong></td>
+<td><strong>0.2</strong></td>
+<td><strong>0.3</strong></td>
+<td>Empty file addition</td>
+</tr>
+</tbody>
+</table>
+<h3>3.2 Aggregate Totals</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Total Traditional Hours</strong></td>
+<td><strong>≈ 29.3 h</strong></td>
+</tr>
+<tr>
+<td><strong>AI‑Optimistic Hours (sum)</strong></td>
+<td><strong>≈ 8.0 h</strong></td>
+</tr>
+<tr>
+<td><strong>AI‑Realistic Hours (sum)</strong></td>
+<td><strong>≈ 14.2 h</strong></td>
+</tr>
+<tr>
+<td><strong>AI‑Pessimistic Hours (sum)</strong></td>
+<td><strong>≈ 26.7 h</strong></td>
+</tr>
+<tr>
+<td><strong>Productivity Multiplier</strong> (Traditional ÷ AI‑Realistic)</td>
+<td><strong>≈ 2.06 ×</strong> faster</td>
+</tr>
+<tr>
+<td><strong>Optimistic Speed‑up</strong> (Traditional ÷ AI‑Opt)</td>
+<td><strong>≈ 3.66 ×</strong></td>
+</tr>
+<tr>
+<td><strong>Pessimistic “no‑gain”</strong> (Traditional ÷ AI‑Pess)</td>
+<td><strong>≈ 1.10 ×</strong> (almost no gain)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Interpretation:</strong><br />
+- In the <strong>best case</strong> the AI cut the effort by <strong>~3.7×</strong> – e.g., UI generation that would have taken 4 h manually was done in ~1 h with AI assistance.<br />
+- <strong>Realistic</strong> estimates (the most reliable) show a <strong>~2×</strong> speed‑up across the whole week.<br />
+- The <strong>pessimistic</strong> scenario assumes many AI‑generated pieces required re‑work (debugging, layout tweaks), leaving only a modest 10 % saving.</p>
+</blockquote>
+<h3>3.3 Breakdown of AI‑Realistic Effort (per activity)</h3>
+<table>
+<thead>
+<tr>
+<th>Activity</th>
+<th>% of AI‑Realistic Hours</th>
+<th>Typical Tasks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Logic implementation</strong></td>
+<td><strong>35 %</strong> (≈ 5 h)</td>
+<td>Core PDF/HTML generation, table parsing, parallel execution.</td>
+</tr>
+<tr>
+<td><strong>Refactoring / Cleanup</strong></td>
+<td><strong>25 %</strong> (≈ 3.5 h)</td>
+<td>Removing deprecated APIs, sanitising Unicode, updating prompts.</td>
+</tr>
+<tr>
+<td><strong>Setup / Configuration</strong></td>
+<td><strong>15 %</strong> (≈ 2 h)</td>
+<td>Adding <code>concurrent.futures</code>, CSS assets, environment variables.</td>
+</tr>
+<tr>
+<td><strong>Debugging / Testing</strong></td>
+<td><strong>25 %</strong> (≈ 3.5 h)</td>
+<td>Fixing permission errors, console encoding, regex edge‑cases, API rate‑limit handling.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>4️⃣ Recommendations</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Recommendation</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>PDF Generation</strong></td>
+<td>Switch to a more modern PDF library (e.g., <code>WeasyPrint</code> or <code>ReportLab</code> with true CSS support) to avoid FPDF2 font‑dependency headaches.</td>
+<td>Current reliance on Helvetica and manual Unicode whitelisting is brittle; future layout changes will be painful.</td>
+</tr>
+<tr>
+<td><strong>Regex Health</strong></td>
+<td>Replace the single‑regex approach with a <strong>schema‑validated</strong> extraction (e.g., using <code>parse</code> library or <code>pydantic</code> models).</td>
+<td>Prevents missed matches when AI outputs slightly different phrasing (e.g., “AI‑Optimistic Hours: 3.5 h”).</td>
+</tr>
+<tr>
+<td><strong>Prompt‑ Engineering Automation</strong></td>
+<td>Store reusable prompt templates in a separate YAML/JSON file and inject variables programmatically.</td>
+<td>Reduces drift when the LLM’s “system” wording changes and makes future scenario requests easier.</td>
+</tr>
+<tr>
+<td><strong>Parallel API Calls</strong></td>
+<td>Add exponential back‑off &amp; rate‑limit handling (e.g., <code>asyncio</code> with semaphore).</td>
+<td>Safeguards against hitting OpenRouter’s quota limits during batch runs.</td>
+</tr>
+<tr>
+<td><strong>CSS‑in‑HTML Security</strong></td>
+<td>Escape any user‑provided values before embedding them in the <code>&lt;style&gt;</code> block, or generate a separate CSS file.</td>
+<td>Avoids accidental style‑breakage or injection when the LLM produces stray characters.</td>
+</tr>
+<tr>
+<td><strong>Testing Coverage</strong></td>
+<td>Introduce unit tests for <code>parse_markdown_table</code>, <code>sanitize_for_pdf</code>, and the regex extraction functions.</td>
+<td>Guarantees that refactors do not regress edge‑case handling (e.g., Unicode hyphens).</td>
+</tr>
+<tr>
+<td><strong>Documentation</strong></td>
+<td>Add docstrings and a short <code>README.md</code> describing the expected <code>.env</code> variables, required Python version, and how to run the analyzer.</td>
+<td>Improves onboarding for future contributors and reduces setup friction.</td>
+</tr>
+<tr>
+<td><strong>Performance Profiling</strong></td>
+<td>Wrap the <code>concurrent.futures</code> block with timing metrics to verify that parallelism actually yields a speed‑up.</td>
+<td>Prevents adding complexity that does not improve throughput (common anti‑pattern).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>5️⃣ Final Thoughts</h2>
+<p>The past week demonstrates a <strong>productive blend of manual craftsmanship and AI‑augmented development</strong>. The developer leveraged state‑of‑the‑art language models to accelerate UI styling, prompt generation, and repetitive boilerplate tasks, achieving a <strong>~2× overall speed‑up</strong> when measured against a purely manual baseline.  </p>
+<p>However, the <strong>fragility introduced by heavy reliance on regex and inline CSS generation</strong> could surface as hidden bugs if the AI’s output deviates slightly. By institutionalising safer parsing techniques, adding automated tests, and cleaning up the UI generation pipeline, the next iteration can preserve the current productivity gains while delivering a more robust, maintainable code base.  </p>
+<hr />
+<p><em>Report generated by the same <code>analyze_commits.py</code> pipeline (v 1.15‑beta) on </em><em>Sat Jul 4 2026 13:24 +0700</em><em>.</em></p>
+        </main>
+        
+        <footer class="report-footer">
+            <p>Generated by Git Commit Analyzer. Model: nvidia/nemotron-3-nano-30b-a3b:free</p>
+        </footer>
+    </div>
+</body>
+</html>

@@ -10,7 +10,4 @@ env/
 venv/
 ENV/
 
-# Output reports
-report.html
-report.pdf
-report.md
+
