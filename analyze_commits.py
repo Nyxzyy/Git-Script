@@ -170,7 +170,50 @@ def generate_pdf_report(markdown_content, output_path):
 def generate_html_report(markdown_content, output_path):
     """Generate a premium-designed responsive HTML report from markdown content."""
     print("Generating HTML report...")
-    body_html = markdown.markdown(markdown_content, extensions=['extra', 'codehilite'])
+    
+    # Try to extract the score and hours to render them in a hero card at the top
+    quality_score = "N/A"
+    ai_hours = "N/A"
+    trad_hours = "N/A"
+    
+    score_match = re.search(r'Overall Code Quality Score:.*?\b([0-9]+(?:\.[0-9]+)?\s*/\s*10)', markdown_content, re.IGNORECASE)
+    if score_match:
+        quality_score = score_match.group(1).strip()
+        
+    ai_hours_match = re.search(r'Total Development Effort \(AI-Assisted\):.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', markdown_content, re.IGNORECASE)
+    if ai_hours_match:
+        ai_hours = ai_hours_match.group(1).strip()
+        
+    trad_hours_match = re.search(r'Estimated Traditional Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', markdown_content, re.IGNORECASE)
+    if trad_hours_match:
+        trad_hours = trad_hours_match.group(1).strip()
+        
+    # Replace symbols/spaces to prevent rendering weird issues
+    replacements = {
+        '\u202f': ' ', '\u200f': '', '\u200e': '', '\xa0': ' ',
+        '\u2013': '-', '\u2014': '-', '≈': '~', ' ': ' '
+    }
+    for k, v in replacements.items():
+        quality_score = quality_score.replace(k, v)
+        ai_hours = ai_hours.replace(k, v)
+        trad_hours = trad_hours.replace(k, v)
+        
+    # Calculate efficiency multiplier dynamically
+    multiplier_str = "N/A"
+    try:
+        ai_num = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', ai_hours).group(1))
+        trad_num = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', trad_hours).group(1))
+        if ai_num > 0:
+            mult = trad_num / ai_num
+            multiplier_str = f"{mult:.1f}x Speedup"
+    except Exception:
+        pass
+        
+    # Clean the markdown by removing the Summary Ratings block from main body to avoid redundancy
+    cleaned_markdown = markdown_content
+    cleaned_markdown = re.sub(r'## 📌 Summary Ratings.*?(?=\n#|\n##|\n1\.)', '', cleaned_markdown, flags=re.DOTALL)
+    
+    body_html = markdown.markdown(cleaned_markdown, extensions=['extra', 'codehilite'])
     
     # Modern Glassmorphic / Sleek Dark Mode Template
     html_template = f"""<!DOCTYPE html>
@@ -211,13 +254,13 @@ def generate_html_report(markdown_content, output_path):
         }}
         
         .container {{
-            max-width: 900px;
+            max-width: 950px;
             margin: 0 auto;
         }}
         
         header {{
             text-align: center;
-            margin-bottom: 3rem;
+            margin-bottom: 2.5rem;
             position: relative;
         }}
         
@@ -241,6 +284,106 @@ def generate_html_report(markdown_content, output_path):
             font-weight: 500;
             border: 1px solid rgba(6, 182, 212, 0.2);
             margin-top: 0.5rem;
+        }}
+        
+        /* Dashboard Layout */
+        .metrics-grid {{
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.25rem;
+            margin-bottom: 2.5rem;
+        }}
+        
+        .metric-card {{
+            background: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.25rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }}
+        
+        .metric-card:hover {{
+            transform: translateY(-2px);
+            border-color: rgba(6, 182, 212, 0.3);
+        }}
+        
+        .metric-card::before {{
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+        }}
+        
+        .metric-card.quality::before {{
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+        }}
+        
+        .metric-card.ai-hours::before {{
+            background: linear-gradient(90deg, #ec4899, #8b5cf6);
+        }}
+        
+        .metric-card.trad-hours::before {{
+            background: linear-gradient(90deg, #f59e0b, #f97316);
+        }}
+        
+        .metric-card.multiplier::before {{
+            background: linear-gradient(90deg, #10b981, #3b82f6);
+        }}
+        
+        .metric-label {{
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }}
+        
+        .metric-value {{
+            display: block;
+            font-size: 1.8rem;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 0.4rem;
+        }}
+        
+        .metric-card.quality .metric-value {{
+            background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }}
+        
+        .metric-card.ai-hours .metric-value {{
+            background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }}
+        
+        .metric-card.trad-hours .metric-value {{
+            background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }}
+        
+        .metric-card.multiplier .metric-value {{
+            background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }}
+        
+        .metric-desc {{
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            line-height: 1.3;
         }}
         
         .report-card {{
@@ -395,6 +538,29 @@ def generate_html_report(markdown_content, output_path):
             <div class="meta-tag">Generated on {datetime.now().strftime("%Y-%m-%d %H:%M")}</div>
         </header>
         
+        <div class="metrics-grid">
+            <div class="metric-card quality">
+                <span class="metric-label">Code Quality Score</span>
+                <span class="metric-value">{quality_score}</span>
+                <span class="metric-desc">Readability, design modularity, and bug risk.</span>
+            </div>
+            <div class="metric-card ai-hours">
+                <span class="metric-label">AI-Assisted Hours</span>
+                <span class="metric-value">{ai_hours}</span>
+                <span class="metric-desc">Actual effort with AI workflow speedup.</span>
+            </div>
+            <div class="metric-card trad-hours">
+                <span class="metric-label">Traditional Hours</span>
+                <span class="metric-value">{trad_hours}</span>
+                <span class="metric-desc">Estimated time required manually.</span>
+            </div>
+            <div class="metric-card multiplier">
+                <span class="metric-label">AI Leverage Gain</span>
+                <span class="metric-value">{multiplier_str}</span>
+                <span class="metric-desc">Productivity increase from using AI.</span>
+            </div>
+        </div>
+        
         <main class="report-card">
             {body_html}
         </main>
@@ -455,7 +621,8 @@ def construct_prompts(commits, days):
         "For the time estimation:\n"
         "- Carefully evaluate the complexity of the diffs (e.g. simple refactoring vs. complex logic changes).\n"
         "- Look at the volume of changes (lines added vs. lines deleted vs. lines modified).\n"
-        "- Analyze the chronological spacing of commits and the complexity of the tasks to estimate realistic hours spent.\n"
+        "- **Calibrate for an AI-Assisted workflow**: Assume the developer used state-of-the-art AI coding tools (e.g., Gemini, Copilot) for assistance. Evaluate how this speeded up creation (e.g. boilerplate, boilerplate configs) but also where it introduced debugging/prompting overhead.\n"
+        "- Provide a comparison of estimated **Traditional Hours** (manual writing) vs. **AI-Assisted Hours** (actual time taken with AI leverage) for each commit, and explain the productivity multiplier.\n"
         "- State your assumptions clearly.\n"
         "Provide the final output in Markdown format."
     )
@@ -477,17 +644,18 @@ def construct_prompts(commits, days):
         "At the very beginning of your response, before any other sections, please include a key metrics summary card format:\n"
         "### 📌 Summary Ratings\n"
         "- **Overall Code Quality Score:** [Score]/10 (e.g., 7.5/10)\n"
-        "- **Total Development Effort:** [Hours] Hours (e.g., 12.5 Hours)\n\n"
+        "- **Total Development Effort (AI-Assisted):** [Hours] Hours (e.g., 5.5 Hours)\n"
+        "- **Estimated Traditional Hours:** [Hours] Hours (e.g., 10.0 Hours)\n\n"
         "Then proceed with the detailed sections:\n\n"
         "1. **Overview & Summary**: Briefly summarize the scope of changes, the frequency of commits, and the overall trajectory of development.\n\n"
         "2. **Code Quality Analysis**:\n"
         "   - Assess readability, design patterns, modularity, and structure.\n"
         "   - Identify any potential bugs, edge cases, performance concerns, or security risks.\n"
         "   - Rate the overall code quality on a scale of 1-10 with reasoning.\n\n"
-        "3. **Development Effort & Hours Estimate**:\n"
-        "   - Estimate the hours spent on each commit individually (explain why).\n"
-        "   - Estimate the total hours spent on these changes.\n"
-        "   - Break down the estimation into: Logic implementation, Refactoring/Cleanup, Setup/Configuration, and Debugging/Testing.\n\n"
+        "3. **Development Effort & Hours Estimate (AI vs. Traditional)**:\n"
+        "   - Estimate both the Traditional Hours and AI-Assisted Hours spent on each commit individually (explain why, factoring in how AI helped accelerate boilerplate, styling, etc., or introduced debugging/review cycles).\n"
+        "   - Estimate the total hours for both. Explain the overall efficiency multiplier (Traditional Hours / AI-Assisted Hours).\n"
+        "   - Break down the AI-assisted estimation into: Logic implementation, Refactoring/Cleanup, Setup/Configuration, and Debugging/Testing.\n\n"
         "4. **Recommendations**: Concrete, actionable suggestions for improving code quality, testing, or architectural design based on the commits.\n"
     )
     
@@ -508,11 +676,17 @@ def print_console_summary(analysis_text):
     if score_match:
         quality_score = score_match.group(1).strip()
             
-    # Extract Total Hours
-    total_hours = "Not found"
-    hours_match = re.search(r'(?:Development Effort|Estimated Effort|Total Hours|Total Hours Estimate).*?([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
-    if hours_match:
-        total_hours = hours_match.group(1).strip()
+    # Extract AI-Assisted Hours
+    ai_hours = "Not found"
+    ai_hours_match = re.search(r'(?:AI-Assisted|Total Development Effort).*?([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    if ai_hours_match:
+        ai_hours = ai_hours_match.group(1).strip()
+        
+    # Extract Traditional Hours
+    trad_hours = "Not found"
+    trad_hours_match = re.search(r'(?:Traditional Hours).*?([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    if trad_hours_match:
+        trad_hours = trad_hours_match.group(1).strip()
         
     # Replace symbols/spaces to prevent console print encoding errors in Windows terminal (cp1252)
     replacements = {
@@ -521,10 +695,12 @@ def print_console_summary(analysis_text):
     }
     for k, v in replacements.items():
         quality_score = quality_score.replace(k, v)
-        total_hours = total_hours.replace(k, v)
+        ai_hours = ai_hours.replace(k, v)
+        trad_hours = trad_hours.replace(k, v)
             
-    print(f"Code Quality Score:      {quality_score}")
-    print(f"Total Development Effort: {total_hours}")
+    print(f"Code Quality Score:       {quality_score}")
+    print(f"AI-Assisted Effort:       {ai_hours}")
+    print(f"Traditional Man-Hours:    {trad_hours}")
     print("=" * 50 + "\n")
 
 
