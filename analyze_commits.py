@@ -235,7 +235,7 @@ def generate_pdf_report(markdown_content, output_path):
                     hdr_row = t.row()
                     pdf.set_font("helvetica", "B", 9)
                     for cell_text in rows[0]:
-                        hdr_row.cell(sanitize_for_pdf(cell_text), fill_color=(240, 243, 245))
+                        hdr_row.cell(sanitize_for_pdf(cell_text))
                         
                     # Data rows
                     pdf.set_font("helvetica", "", 8.5)
@@ -248,7 +248,7 @@ def generate_pdf_report(markdown_content, output_path):
                 print(f"Error rendering table in PDF: {e}. Falling back to text list.", file=sys.stderr)
                 pdf.set_font("helvetica", "", 8.5)
                 for row in rows:
-                    pdf.write(5, " | ".join(row) + "\n")
+                    pdf.write(5, " | ".join(sanitize_for_pdf(c) for c in row) + "\n")
                 pdf.ln(3)
                 
     pdf.output(output_path)
