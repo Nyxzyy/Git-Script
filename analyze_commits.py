@@ -5,6 +5,7 @@ import sys
 import argparse
 import subprocess
 from datetime import datetime, timedelta
+import concurrent.futures
 import requests
 from dotenv import load_dotenv
 import markdown
@@ -167,47 +168,22 @@ def generate_pdf_report(markdown_content, output_path):
     pdf.output(output_path)
     print(f"PDF report successfully saved to {output_path}")
 
-def generate_html_report(markdown_content, output_path):
+def generate_html_report(markdown_content, avg_metrics, output_path):
     """Generate a premium-designed responsive HTML report from markdown content."""
     print("Generating HTML report...")
     
-    # Try to extract the score and hours to render them in a hero card at the top
-    quality_score = "N/A"
-    ai_hours = "N/A"
-    trad_hours = "N/A"
+    quality_score = f"{avg_metrics['quality_score']:.1f}/10" if avg_metrics['quality_score'] is not None else "N/A"
+    ai_opt = f"{avg_metrics['ai_optimistic']:.1f} Hours" if avg_metrics['ai_optimistic'] is not None else "N/A"
+    ai_real = f"{avg_metrics['ai_realistic']:.1f} Hours" if avg_metrics['ai_realistic'] is not None else "N/A"
+    ai_pess = f"{avg_metrics['ai_pessimistic']:.1f} Hours" if avg_metrics['ai_pessimistic'] is not None else "N/A"
+    trad = f"{avg_metrics['trad_hours']:.1f} Hours" if avg_metrics['trad_hours'] is not None else "N/A"
     
-    score_match = re.search(r'Overall Code Quality Score:.*?\b([0-9]+(?:\.[0-9]+)?\s*/\s*10)', markdown_content, re.IGNORECASE)
-    if score_match:
-        quality_score = score_match.group(1).strip()
-        
-    ai_hours_match = re.search(r'Total Development Effort \(AI-Assisted\):.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', markdown_content, re.IGNORECASE)
-    if ai_hours_match:
-        ai_hours = ai_hours_match.group(1).strip()
-        
-    trad_hours_match = re.search(r'Estimated Traditional Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', markdown_content, re.IGNORECASE)
-    if trad_hours_match:
-        trad_hours = trad_hours_match.group(1).strip()
-        
-    # Replace symbols/spaces to prevent rendering weird issues
-    replacements = {
-        '\u202f': ' ', '\u200f': '', '\u200e': '', '\xa0': ' ',
-        '\u2013': '-', '\u2014': '-', '≈': '~', ' ': ' '
-    }
-    for k, v in replacements.items():
-        quality_score = quality_score.replace(k, v)
-        ai_hours = ai_hours.replace(k, v)
-        trad_hours = trad_hours.replace(k, v)
-        
     # Calculate efficiency multiplier dynamically
     multiplier_str = "N/A"
-    try:
-        ai_num = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', ai_hours).group(1))
-        trad_num = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', trad_hours).group(1))
-        if ai_num > 0:
-            mult = trad_num / ai_num
+    if avg_metrics['trad_hours'] is not None and avg_metrics['ai_realistic'] is not None:
+        if avg_metrics['ai_realistic'] > 0:
+            mult = avg_metrics['trad_hours'] / avg_metrics['ai_realistic']
             multiplier_str = f"{mult:.1f}x Speedup"
-    except Exception:
-        pass
         
     # Clean the markdown by removing the Summary Ratings block from main body to avoid redundancy
     cleaned_markdown = markdown_content
@@ -254,7 +230,7 @@ def generate_html_report(markdown_content, output_path):
         }}
         
         .container {{
-            max-width: 950px;
+            max-width: 1000px;
             margin: 0 auto;
         }}
         
@@ -289,8 +265,8 @@ def generate_html_report(markdown_content, output_path):
         /* Dashboard Layout */
         .metrics-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1.25rem;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
             margin-bottom: 2.5rem;
         }}
         
@@ -323,24 +299,32 @@ def generate_html_report(markdown_content, output_path):
         }}
         
         .metric-card.quality::before {{
-            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            background: linear-gradient(90deg, #06b6d4, #0891b2);
         }}
         
-        .metric-card.ai-hours::before {{
+        .metric-card.trad::before {{
+            background: linear-gradient(90deg, #6b7280, #374151);
+        }}
+        
+        .metric-card.ai-opt::before {{
+            background: linear-gradient(90deg, #10b981, #059669);
+        }}
+        
+        .metric-card.ai-real::before {{
             background: linear-gradient(90deg, #ec4899, #8b5cf6);
         }}
         
-        .metric-card.trad-hours::before {{
-            background: linear-gradient(90deg, #f59e0b, #f97316);
+        .metric-card.ai-pess::before {{
+            background: linear-gradient(90deg, #ef4444, #f97316);
         }}
         
         .metric-card.multiplier::before {{
-            background: linear-gradient(90deg, #10b981, #3b82f6);
+            background: linear-gradient(90deg, #8b5cf6, #3b82f6);
         }}
         
         .metric-label {{
             display: block;
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.05em;
@@ -350,7 +334,7 @@ def generate_html_report(markdown_content, output_path):
         
         .metric-value {{
             display: block;
-            font-size: 1.8rem;
+            font-size: 1.6rem;
             font-weight: 700;
             line-height: 1.2;
             margin-bottom: 0.4rem;
@@ -362,26 +346,38 @@ def generate_html_report(markdown_content, output_path):
             -webkit-text-fill-color: transparent;
         }}
         
-        .metric-card.ai-hours .metric-value {{
-            background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+        .metric-card.trad .metric-value {{
+            background: linear-gradient(135deg, #94a3b8 0%, #475569 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }}
         
-        .metric-card.trad-hours .metric-value {{
-            background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
+        .metric-card.ai-opt .metric-value {{
+            background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }}
+        
+        .metric-card.ai-real .metric-value {{
+            background: linear-gradient(135deg, #f472b6 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }}
+        
+        .metric-card.ai-pess .metric-value {{
+            background: linear-gradient(135deg, #fb7185 0%, #ea580c 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }}
         
         .metric-card.multiplier .metric-value {{
-            background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);
+            background: linear-gradient(135deg, #a78bfa 0%, #3b82f6 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }}
         
         .metric-desc {{
-            font-size: 0.7rem;
+            font-size: 0.68rem;
             color: var(--text-muted);
             line-height: 1.3;
         }}
@@ -542,22 +538,32 @@ def generate_html_report(markdown_content, output_path):
             <div class="metric-card quality">
                 <span class="metric-label">Code Quality Score</span>
                 <span class="metric-value">{quality_score}</span>
-                <span class="metric-desc">Readability, design modularity, and bug risk.</span>
+                <span class="metric-desc">Overall score out of 10.</span>
             </div>
-            <div class="metric-card ai-hours">
-                <span class="metric-label">AI-Assisted Hours</span>
-                <span class="metric-value">{ai_hours}</span>
-                <span class="metric-desc">Actual effort with AI workflow speedup.</span>
-            </div>
-            <div class="metric-card trad-hours">
+            <div class="metric-card trad">
                 <span class="metric-label">Traditional Hours</span>
-                <span class="metric-value">{trad_hours}</span>
-                <span class="metric-desc">Estimated time required manually.</span>
+                <span class="metric-value">{trad}</span>
+                <span class="metric-desc">Manually written estimate.</span>
+            </div>
+            <div class="metric-card ai-opt">
+                <span class="metric-label">AI-Optimistic</span>
+                <span class="metric-value">{ai_opt}</span>
+                <span class="metric-desc">Best case AI workflow.</span>
+            </div>
+            <div class="metric-card ai-real">
+                <span class="metric-label">AI-Realistic</span>
+                <span class="metric-value">{ai_real}</span>
+                <span class="metric-desc">Realistic/actual AI workflow.</span>
+            </div>
+            <div class="metric-card ai-pess">
+                <span class="metric-label">AI-Pessimistic</span>
+                <span class="metric-value">{ai_pess}</span>
+                <span class="metric-desc">Worst case AI workflow.</span>
             </div>
             <div class="metric-card multiplier">
-                <span class="metric-label">AI Leverage Gain</span>
+                <span class="metric-label">AI Speedup Leverage</span>
                 <span class="metric-value">{multiplier_str}</span>
-                <span class="metric-desc">Productivity increase from using AI.</span>
+                <span class="metric-desc">Productivity multiplier.</span>
             </div>
         </div>
         
@@ -661,54 +667,97 @@ def construct_prompts(commits, days):
     
     return system_prompt, user_prompt
 
-def print_console_summary(analysis_text):
-    """Helper to extract ratings using regex and display a pretty console summary."""
-    print("\n" + "=" * 50)
-    print("             COMMIT ANALYSIS SUMMARY             ")
-    print("=" * 50)
+def parse_metrics(analysis_text):
+    """Parse metrics (Quality, Traditional Hours, AI-Optimistic, AI-Realistic, AI-Pessimistic) from AI output."""
+    quality_score = None
+    trad_hours = None
+    ai_optimistic = None
+    ai_realistic = None
+    ai_pessimistic = None
     
     # Extract Overall Code Quality Score
-    quality_score = "Not found"
-    score_match = re.search(r'(?:Quality Score|Code Quality|Score).*?([0-9]+(?:\.[0-9]+)?\s*/\s*10)', analysis_text, re.IGNORECASE)
+    score_match = re.search(r'Overall Code Quality Score:.*?\b([0-9]+(?:\.[0-9]+)?\s*/\s*10)', analysis_text, re.IGNORECASE)
     if not score_match:
-        # Fallback to general rating pattern
         score_match = re.search(r'([0-9]+(?:\.[0-9]+)?\s*/\s*10)', analysis_text)
     if score_match:
-        quality_score = score_match.group(1).strip()
+        try:
+            quality_score = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', score_match.group(1)).group(1))
+        except Exception:
+            pass
             
-    # Extract AI-Assisted Hours
-    ai_hours = "Not found"
-    ai_hours_match = re.search(r'(?:AI-Assisted|Total Development Effort).*?([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
-    if ai_hours_match:
-        ai_hours = ai_hours_match.group(1).strip()
-        
     # Extract Traditional Hours
-    trad_hours = "Not found"
-    trad_hours_match = re.search(r'(?:Traditional Hours).*?([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
-    if trad_hours_match:
-        trad_hours = trad_hours_match.group(1).strip()
-        
-    # Replace symbols/spaces to prevent console print encoding errors in Windows terminal (cp1252)
-    replacements = {
-        '\u202f': ' ', '\u200f': '', '\u200e': '', '\xa0': ' ',
-        '\u2013': '-', '\u2014': '-', '≈': '~', ' ': ' '
+    trad_match = re.search(r'Estimated Traditional Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    if trad_match:
+        try:
+            trad_hours = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', trad_match.group(1)).group(1))
+        except Exception:
+            pass
+            
+    # Extract AI Optimistic
+    opt_match = re.search(r'AI-Optimistic Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    if opt_match:
+        try:
+            ai_optimistic = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', opt_match.group(1)).group(1))
+        except Exception:
+            pass
+            
+    # Extract AI Realistic
+    real_match = re.search(r'AI-Realistic Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    if real_match:
+        try:
+            ai_realistic = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', real_match.group(1)).group(1))
+        except Exception:
+            pass
+            
+    # Extract AI Pessimistic
+    pess_match = re.search(r'AI-Pessimistic Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    if pess_match:
+        try:
+            ai_pessimistic = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', pess_match.group(1)).group(1))
+        except Exception:
+            pass
+            
+    return {
+        "quality_score": quality_score,
+        "trad_hours": trad_hours,
+        "ai_optimistic": ai_optimistic,
+        "ai_realistic": ai_realistic,
+        "ai_pessimistic": ai_pessimistic
     }
-    for k, v in replacements.items():
-        quality_score = quality_score.replace(k, v)
-        ai_hours = ai_hours.replace(k, v)
-        trad_hours = trad_hours.replace(k, v)
+
+def aggregate_metrics(metrics_list):
+    """Aggregate metrics list by averaging non-None values."""
+    avg_metrics = {}
+    for key in ["quality_score", "trad_hours", "ai_optimistic", "ai_realistic", "ai_pessimistic"]:
+        valid_vals = [m[key] for m in metrics_list if m[key] is not None]
+        avg_metrics[key] = sum(valid_vals) / len(valid_vals) if valid_vals else None
+    return avg_metrics
+
+def print_console_summary(avg_metrics):
+    """Helper to display a pretty console summary of the averaged metrics."""
+    print("\n" + "=" * 50)
+    print("             COMMIT CONVERGENT SUMMARY             ")
+    print("=" * 50)
+    
+    quality_score = f"{avg_metrics['quality_score']:.1f} / 10" if avg_metrics['quality_score'] is not None else "Not found"
+    trad = f"{avg_metrics['trad_hours']:.1f} Hours" if avg_metrics['trad_hours'] is not None else "Not found"
+    ai_opt = f"{avg_metrics['ai_optimistic']:.1f} Hours" if avg_metrics['ai_optimistic'] is not None else "Not found"
+    ai_real = f"{avg_metrics['ai_realistic']:.1f} Hours" if avg_metrics['ai_realistic'] is not None else "Not found"
+    ai_pess = f"{avg_metrics['ai_pessimistic']:.1f} Hours" if avg_metrics['ai_pessimistic'] is not None else "Not found"
             
     print(f"Code Quality Score:       {quality_score}")
-    print(f"AI-Assisted Effort:       {ai_hours}")
-    print(f"Traditional Man-Hours:    {trad_hours}")
+    print(f"Traditional Man-Hours:    {trad}")
+    print(f"AI-Optimistic Effort:     {ai_opt}")
+    print(f"AI-Realistic Effort:      {ai_real}")
+    print(f"AI-Pessimistic Effort:    {ai_pess}")
     print("=" * 50 + "\n")
-
 
 def main():
     parser = argparse.ArgumentParser(description="Analyze recent Git commits using OpenRouter API.")
     parser.add_argument("--days", type=int, default=7, help="Number of days back to look for commits.")
     parser.add_argument("--repo", type=str, default=".", help="Path to the local Git repository.")
     parser.add_argument("--out-dir", type=str, default=".", help="Directory where reports should be saved.")
+    parser.add_argument("--runs", type=int, default=2, help="Number of AI model queries to aggregate for accuracy.")
     
     args = parser.parse_args()
     
@@ -728,8 +777,65 @@ def main():
     # Construct prompts
     system_prompt, user_prompt = construct_prompts(commits, args.days)
     
-    # Make API call
-    analysis_text = call_openrouter_api(API_KEY, system_prompt, user_prompt)
+    # Make parallel API calls to aggregate time estimates
+    print(f"Performing {args.runs} parallel analysis runs to aggregate time and score metrics...")
+    
+    results = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.runs) as executor:
+        futures = [executor.submit(call_openrouter_api, API_KEY, system_prompt, user_prompt) for _ in range(args.runs)]
+        for f in concurrent.futures.as_completed(futures):
+            try:
+                results.append(f.result())
+            except Exception as e:
+                print(f"Error during one of the analysis runs: {e}", file=sys.stderr)
+                
+    if not results:
+        print("Error: All API calls failed.", file=sys.stderr)
+        sys.exit(1)
+        
+    print(f"Successfully finished {len(results)}/{args.runs} runs.")
+    
+    # Parse metrics for each run
+    metrics_list = []
+    for res in results:
+        metrics_list.append(parse_metrics(res))
+        
+    # Aggregate metrics
+    avg_metrics = aggregate_metrics(metrics_list)
+    
+    # Choose the first successful run as the base report markdown body
+    base_report = results[0]
+    
+    # Remove the ratings card from the base report if present
+    cleaned_markdown = re.sub(r'## 📌 Summary Ratings.*?(?=\n#|\n##|\n1\.)', '', base_report, flags=re.DOTALL)
+    # Strip leading extra headers/whitespace if any
+    cleaned_markdown = cleaned_markdown.strip()
+    
+    # Formulate new aggregated header block
+    quality_score = f"{avg_metrics['quality_score']:.1f}/10" if avg_metrics['quality_score'] is not None else "N/A"
+    ai_opt = f"{avg_metrics['ai_optimistic']:.1f} Hours" if avg_metrics['ai_optimistic'] is not None else "N/A"
+    ai_real = f"{avg_metrics['ai_realistic']:.1f} Hours" if avg_metrics['ai_realistic'] is not None else "N/A"
+    ai_pess = f"{avg_metrics['ai_pessimistic']:.1f} Hours" if avg_metrics['ai_pessimistic'] is not None else "N/A"
+    trad = f"{avg_metrics['trad_hours']:.1f} Hours" if avg_metrics['trad_hours'] is not None else "N/A"
+    
+    multiplier_str = "N/A"
+    if avg_metrics['trad_hours'] is not None and avg_metrics['ai_realistic'] is not None:
+        if avg_metrics['ai_realistic'] > 0:
+            mult = avg_metrics['trad_hours'] / avg_metrics['ai_realistic']
+            multiplier_str = f"{mult:.1f}x Speedup"
+            
+    agg_header = f"""## 📌 Summary Ratings (Averaged over {len(results)} runs)
+- **Overall Code Quality Score:** **{quality_score}**
+- **Estimated Traditional Hours:** **{trad}**
+- **AI-Optimistic Hours:** **{ai_opt}**
+- **AI-Realistic Hours:** **{ai_real}**
+- **AI-Pessimistic Hours:** **{ai_pess}**
+- **AI Leverage Gain:** **{multiplier_str}**
+
+---
+
+"""
+    final_report_md = agg_header + cleaned_markdown
     
     # Define file paths
     os.makedirs(args.out_dir, exist_ok=True)
@@ -739,16 +845,16 @@ def main():
     
     # Save reports
     with open(md_path, "w", encoding="utf-8") as f:
-        f.write(analysis_text)
+        f.write(final_report_md)
     print(f"Markdown report saved to {md_path}")
     
-    generate_html_report(analysis_text, html_path)
-    generate_pdf_report(analysis_text, pdf_path)
+    generate_html_report(final_report_md, avg_metrics, html_path)
+    generate_pdf_report(final_report_md, pdf_path)
     
     print("\nAll reports generated successfully!")
     
     # Print console summary
-    print_console_summary(analysis_text)
+    print_console_summary(avg_metrics)
 
 if __name__ == "__main__":
     main()
