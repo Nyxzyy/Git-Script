@@ -9,6 +9,7 @@ import requests
 from dotenv import load_dotenv
 import markdown
 from fpdf import FPDF
+from fpdf.enums import XPos, YPos
 
 # Load environment variables
 load_dotenv()
@@ -133,7 +134,7 @@ def generate_pdf_report(markdown_content, output_path):
     class PDF(FPDF):
         def header(self):
             self.set_font('helvetica', 'B', 15)
-            self.cell(0, 10, 'Git Commit Code Quality & Effort Analysis', border=0, ln=1, align='C')
+            self.cell(0, 10, 'Git Commit Code Quality & Effort Analysis', border=0, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align='C')
             self.set_draw_color(6, 182, 212) # cyan line
             self.set_line_width(0.5)
             self.line(10, 20, 200, 20)
