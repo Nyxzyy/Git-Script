@@ -117,24 +117,60 @@ def sanitize_for_pdf(text):
     return text.encode('latin-1', 'ignore').decode('latin-1')
 
 def generate_pdf_report(markdown_content, output_path):
-    """Generate a clean PDF report from markdown content using FPDF2."""
+    """Generate a clean PDF report from markdown content using FPDF2 and native tables."""
     print("Generating PDF report...")
     
-    # Convert markdown to basic HTML for FPDF2's write_html
-    raw_html = markdown.markdown(markdown_content)
+    # We want to separate markdown text into normal blocks and table blocks
+    lines = markdown_content.split("\n")
+    blocks = []
+    current_block = []
+    in_table = False
     
-    # Basic clean up of HTML tags for FPDF2
-    # Replace blockquotes with simple italic paragraphs
-    raw_html = re.sub(r'<blockquote>(.*?)</blockquote>', r'<p><i>\1</i></p>', raw_html, flags=re.DOTALL)
-    # Replace syntax highlighted code blocks with simple pre
-    raw_html = re.sub(r'<pre><code[^>]*>(.*?)</code></pre>', r'<pre>\1</pre>', raw_html, flags=re.DOTALL)
-    
-    # Sanitize non-latin-1 characters
-    pdf_html = sanitize_for_pdf(raw_html)
-    
+    for line in lines:
+        is_table_line = line.strip().startswith("|") and line.strip().endswith("|")
+        if is_table_line:
+            if not in_table:
+                # Save the previous text block
+                if current_block:
+                    blocks.append(("text", "\n".join(current_block)))
+                    current_block = []
+                in_table = True
+            current_block.append(line)
+        else:
+            if in_table:
+                # Save the table block
+                if current_block:
+                    blocks.append(("table", current_block))
+                    current_block = []
+                in_table = False
+            current_block.append(line)
+            
+    if current_block:
+        if in_table:
+            blocks.append(("table", current_block))
+        else:
+            blocks.append(("text", "\n".join(current_block)))
+
+    def parse_markdown_table(table_lines):
+        rows = []
+        for l in table_lines:
+            # Strip outer pipes and split by pipe
+            parts = [p.strip() for p in l.strip().strip("|").split("|")]
+            # Skip the separator line like |---|---|
+            if all(re.match(r'^:?-+:?$', p) for p in parts if p):
+                continue
+            # Clean formatting symbols
+            clean_parts = []
+            for p in parts:
+                p = re.sub(r'\*\*|__', '', p)
+                p = re.sub(r'\*|_', '', p)
+                clean_parts.append(p)
+            rows.append(clean_parts)
+        return rows
+
     class PDF(FPDF):
         def header(self):
-            self.set_font('helvetica', 'B', 15)
+            self.set_font('helvetica', 'B', 14)
             self.cell(0, 10, 'Git Commit Code Quality & Effort Analysis', border=0, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align='C')
             self.set_draw_color(6, 182, 212) # cyan line
             self.set_line_width(0.5)
@@ -150,23 +186,72 @@ def generate_pdf_report(markdown_content, output_path):
     pdf = PDF()
     pdf.alias_nb_pages()
     pdf.add_page()
-    pdf.set_font("helvetica", size=11)
+    pdf.set_font("helvetica", size=10)
     pdf.set_text_color(30, 41, 59) # dark slate text
     
-    # Write HTML contents into the PDF
-    try:
-        pdf.write_html(pdf_html)
-    except Exception as e:
-        print(f"Warning: PDF write_html encountered an issue: {e}. Retrying with plain text write.", file=sys.stderr)
-        # Fallback: Just write standard text if HTML parsing failed
-        pdf.clear()
-        pdf.add_page()
-        pdf.set_font("helvetica", size=10)
-        plain_text = sanitize_for_pdf(markdown_content)
-        pdf.write(5, plain_text)
+    for block_type, content in blocks:
+        if block_type == "text":
+            if not content.strip():
+                continue
+            # Convert markdown block to basic HTML
+            html_content = markdown.markdown(content)
+            # Remove any stray table HTML that might have been processed
+            html_content = re.sub(r'<table>.*?</table>', '', html_content, flags=re.DOTALL)
+            html_content = re.sub(r'<blockquote>(.*?)</blockquote>', r'<p><i>\1</i></p>', html_content, flags=re.DOTALL)
+            html_content = re.sub(r'<pre><code[^>]*>(.*?)</code></pre>', r'<pre>\1</pre>', html_content, flags=re.DOTALL)
+            
+            pdf_html = sanitize_for_pdf(html_content)
+            try:
+                pdf.write_html(pdf_html)
+            except Exception as e:
+                # Fallback to plain text write
+                pdf.write(5, sanitize_for_pdf(content))
         
+        elif block_type == "table":
+            rows = parse_markdown_table(content)
+            if not rows:
+                continue
+            
+            pdf.ln(3)
+            # Let's count columns and assign proportional widths
+            num_cols = len(rows[0])
+            col_widths = None
+            if num_cols == 3:
+                # Commit | Date / Time | Subject
+                col_widths = (25, 35, 130)
+            elif num_cols == 4:
+                # Commit | AI-Assisted | Traditional | Rationale
+                col_widths = (30, 25, 25, 110)
+            elif num_cols == 5:
+                col_widths = (25, 30, 30, 30, 75)
+            elif num_cols == 6:
+                col_widths = (20, 25, 25, 25, 25, 70)
+                
+            try:
+                with pdf.table(col_widths=col_widths, text_align="LEFT", border_color=(220, 225, 230), line_height=5.5) as t:
+                    # Header row
+                    hdr_row = t.row()
+                    pdf.set_font("helvetica", "B", 9)
+                    for cell_text in rows[0]:
+                        hdr_row.cell(sanitize_for_pdf(cell_text), fill_color=(240, 243, 245))
+                        
+                    # Data rows
+                    pdf.set_font("helvetica", "", 8.5)
+                    for row in rows[1:]:
+                        data_row = t.row()
+                        for cell_text in row:
+                            data_row.cell(sanitize_for_pdf(cell_text))
+                pdf.ln(3)
+            except Exception as e:
+                print(f"Error rendering table in PDF: {e}. Falling back to text list.", file=sys.stderr)
+                pdf.set_font("helvetica", "", 8.5)
+                for row in rows:
+                    pdf.write(5, " | ".join(row) + "\n")
+                pdf.ln(3)
+                
     pdf.output(output_path)
     print(f"PDF report successfully saved to {output_path}")
+
 
 def generate_html_report(markdown_content, avg_metrics, output_path):
     """Generate a premium-designed responsive HTML report from markdown content."""
@@ -321,7 +406,7 @@ def generate_html_report(markdown_content, avg_metrics, output_path):
         /* Dashboard Layout */
         .metrics-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            grid-template-columns: repeat(3, 1fr);
             gap: 1rem;
             margin-bottom: 2.5rem;
         }}
@@ -653,6 +738,17 @@ def generate_html_report(markdown_content, avg_metrics, output_path):
         .report-card:hover {{
             border-color: rgba(6, 182, 212, 0.12);
             transition: all 0.3s ease;
+        }}
+        
+        @media (max-width: 768px) {{
+            .metrics-grid {{
+                grid-template-columns: repeat(2, 1fr) !important;
+            }}
+        }}
+        @media (max-width: 480px) {{
+            .metrics-grid {{
+                grid-template-columns: 1fr !important;
+            }}
         }}
         
         footer.report-footer {{
