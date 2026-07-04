@@ -474,6 +474,11 @@ def construct_prompts(commits, days):
         f"Here are the git commits and code diffs from the past {days} days:\n\n"
         f"{commits_text}\n"
         "Please perform the following analysis based on the commit data above:\n\n"
+        "At the very beginning of your response, before any other sections, please include a key metrics summary card format:\n"
+        "### 📌 Summary Ratings\n"
+        "- **Overall Code Quality Score:** [Score]/10 (e.g., 7.5/10)\n"
+        "- **Total Development Effort:** [Hours] Hours (e.g., 12.5 Hours)\n\n"
+        "Then proceed with the detailed sections:\n\n"
         "1. **Overview & Summary**: Briefly summarize the scope of changes, the frequency of commits, and the overall trajectory of development.\n\n"
         "2. **Code Quality Analysis**:\n"
         "   - Assess readability, design patterns, modularity, and structure.\n"
@@ -487,6 +492,45 @@ def construct_prompts(commits, days):
     )
     
     return system_prompt, user_prompt
+
+def print_console_summary(analysis_text):
+    """Helper to extract ratings using regex and display a pretty console summary."""
+    print("\n" + "=" * 50)
+    print("             COMMIT ANALYSIS SUMMARY             ")
+    print("=" * 50)
+    
+    # Extract Overall Code Quality Score
+    quality_score = "Not found"
+    score_patterns = [
+        r'Overall Code Quality Score:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*/\s*10)',
+        r'Overall Code Quality Rating:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*/\s*10)',
+        r'Score:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*/\s*10)',
+        r'([0-9]+(?:\.[0-9]+)?\s*/\s*10)'
+    ]
+    for pattern in score_patterns:
+        match = re.search(pattern, analysis_text, re.IGNORECASE)
+        if match:
+            quality_score = match.group(1).strip()
+            break
+            
+    # Extract Total Hours
+    total_hours = "Not found"
+    hour_patterns = [
+        r'Total Development Effort:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*Hours?)',
+        r'Total Estimated Effort:\s*\*?\s*(?:≈|~)?\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*Hours?)',
+        r'Total Hours:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*Hours?)',
+        r'rounded to\s*\*+\s*([0-9]+(?:\.[0-9]+)?\s*Hours?)',
+        r'([0-9]+(?:\.[0-9]+)?\s*Hours?\s*\(total\))'
+    ]
+    for pattern in hour_patterns:
+        match = re.search(pattern, analysis_text, re.IGNORECASE)
+        if match:
+            total_hours = match.group(1).strip()
+            break
+            
+    print(f"Code Quality Score:      {quality_score}")
+    print(f"Total Development Effort: {total_hours}")
+    print("=" * 50 + "\n")
 
 def main():
     parser = argparse.ArgumentParser(description="Analyze recent Git commits using OpenRouter API.")
@@ -530,6 +574,9 @@ def main():
     generate_pdf_report(analysis_text, pdf_path)
     
     print("\nAll reports generated successfully!")
+    
+    # Print console summary
+    print_console_summary(analysis_text)
 
 if __name__ == "__main__":
     main()
