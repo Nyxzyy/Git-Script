@@ -251,8 +251,12 @@ def generate_pdf_report(markdown_content, output_path):
                     pdf.write(5, " | ".join(sanitize_for_pdf(c) for c in row) + "\n")
                 pdf.ln(3)
                 
-    pdf.output(output_path)
-    print(f"PDF report successfully saved to {output_path}")
+    try:
+        pdf.output(output_path)
+        print(f"PDF report successfully saved to {output_path}")
+    except PermissionError:
+        print(f"\n[Warning] Permission denied when writing to {output_path}.", file=sys.stderr)
+        print("Please make sure the PDF file is not open in another application (like a PDF reader or browser) and try again.", file=sys.stderr)
 
 
 def generate_html_report(markdown_content, avg_metrics, output_path):
@@ -832,9 +836,13 @@ def generate_html_report(markdown_content, avg_metrics, output_path):
 </body>
 </html>
 """
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write(html_template)
-    print(f"HTML report successfully saved to {output_path}")
+    try:
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write(html_template)
+        print(f"HTML report successfully saved to {output_path}")
+    except PermissionError:
+        print(f"\n[Warning] Permission denied when writing to {output_path}.", file=sys.stderr)
+        print("Please make sure the HTML file is not open or locked and try again.", file=sys.stderr)
 
 def call_openrouter_api(api_key, system_prompt, user_prompt):
     """Make the API call to OpenRouter with the specified model and prompt."""
