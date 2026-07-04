@@ -688,35 +688,35 @@ def parse_metrics(analysis_text):
         except Exception:
             pass
             
-    # Extract Traditional Hours
-    trad_match = re.search(r'Estimated Traditional Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    # Extract Traditional Hours (handling smart dashes/non-breaking spaces)
+    trad_match = re.search(r'Traditional.*?([0-9]+(?:\.[0-9]+)?)\s*(?:Hours?|h\b)', analysis_text, re.IGNORECASE)
     if trad_match:
         try:
-            trad_hours = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', trad_match.group(1)).group(1))
+            trad_hours = float(trad_match.group(1))
         except Exception:
             pass
             
-    # Extract AI Optimistic
-    opt_match = re.search(r'AI-Optimistic Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    # Extract AI Optimistic (handling smart dashes/non-breaking spaces)
+    opt_match = re.search(r'AI.*?Optimistic.*?([0-9]+(?:\.[0-9]+)?)\s*(?:Hours?|h\b)', analysis_text, re.IGNORECASE)
     if opt_match:
         try:
-            ai_optimistic = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', opt_match.group(1)).group(1))
+            ai_optimistic = float(opt_match.group(1))
         except Exception:
             pass
             
-    # Extract AI Realistic
-    real_match = re.search(r'AI-Realistic Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    # Extract AI Realistic (handling smart dashes/non-breaking spaces)
+    real_match = re.search(r'AI.*?Realistic.*?([0-9]+(?:\.[0-9]+)?)\s*(?:Hours?|h\b)', analysis_text, re.IGNORECASE)
     if real_match:
         try:
-            ai_realistic = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', real_match.group(1)).group(1))
+            ai_realistic = float(real_match.group(1))
         except Exception:
             pass
             
-    # Extract AI Pessimistic
-    pess_match = re.search(r'AI-Pessimistic Hours:.*?\b([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    # Extract AI Pessimistic (handling smart dashes/non-breaking spaces)
+    pess_match = re.search(r'AI.*?Pessimistic.*?([0-9]+(?:\.[0-9]+)?)\s*(?:Hours?|h\b)', analysis_text, re.IGNORECASE)
     if pess_match:
         try:
-            ai_pessimistic = float(re.search(r'([0-9]+(?:\.[0-9]+)?)', pess_match.group(1)).group(1))
+            ai_pessimistic = float(pess_match.group(1))
         except Exception:
             pass
             
