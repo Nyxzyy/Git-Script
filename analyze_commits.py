@@ -198,14 +198,14 @@ def generate_html_report(markdown_content, avg_metrics, output_path):
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Git Commit Code Quality & Effort Analysis</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     <style>
         :root {{
-            --bg-color: #0b0f19;
-            --card-bg: rgba(30, 41, 59, 0.45);
-            --border-color: rgba(255, 255, 255, 0.08);
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
+            --bg-color: #070913;
+            --card-bg: rgba(17, 24, 39, 0.45);
+            --border-color: rgba(255, 255, 255, 0.06);
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
             --accent-primary: #06b6d4; /* Cyan */
             --accent-secondary: #10b981; /* Emerald */
             --accent-glow: rgba(6, 182, 212, 0.15);
@@ -218,75 +218,131 @@ def generate_html_report(markdown_content, avg_metrics, output_path):
         }}
         
         body {{
-            font-family: 'Inter', sans-serif;
+            font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: var(--bg-color);
             color: var(--text-main);
-            line-height: 1.6;
-            padding: 2rem 1rem;
+            line-height: 1.625;
+            padding: 3rem 1.5rem;
             background-image: 
-                radial-gradient(at 0% 0%, rgba(6, 182, 212, 0.1) 0px, transparent 50%),
-                radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.08) 0px, transparent 50%);
+                radial-gradient(circle at 10% 20%, rgba(6, 182, 212, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(139, 92, 246, 0.1) 0%, transparent 40%);
             background-attachment: fixed;
         }}
         
+        /* Load Animation */
+        @keyframes fadeIn {{
+            from {{ opacity: 0; transform: translateY(12px); }}
+            to {{ opacity: 1; transform: translateY(0); }}
+        }}
+        
         .container {{
-            max-width: 1000px;
+            max-width: 1050px;
             margin: 0 auto;
+            animation: fadeIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }}
         
-        header {{
-            text-align: center;
+        /* App Header Branding */
+        .app-header {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             margin-bottom: 2.5rem;
-            position: relative;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1.75rem;
         }}
         
-        h1 {{
-            font-size: 2.5rem;
-            font-weight: 700;
+        .brand {{
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }}
+        
+        .brand-icon {{
+            width: 44px;
+            height: 44px;
+            color: var(--accent-primary);
+            filter: drop-shadow(0 0 10px rgba(6, 182, 212, 0.35));
+        }}
+        
+        .brand-text h1 {{
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.9rem;
+            font-weight: 800;
             background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            margin-bottom: 0.5rem;
-            letter-spacing: -0.025em;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
         }}
         
-        .meta-tag {{
-            display: inline-block;
-            padding: 0.25rem 0.75rem;
+        .brand-text .highlight {{
+            font-weight: 300;
+            color: var(--text-main);
+            background: none;
+            -webkit-text-fill-color: initial;
+        }}
+        
+        .brand-sub {{
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-top: 0.15rem;
+        }}
+        
+        .header-meta {{
+            display: flex;
+            gap: 0.75rem;
+        }}
+        
+        .meta-pill {{
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.4rem 0.85rem;
             border-radius: 9999px;
-            background-color: rgba(6, 182, 212, 0.1);
-            color: var(--accent-primary);
-            font-size: 0.85rem;
-            font-weight: 500;
-            border: 1px solid rgba(6, 182, 212, 0.2);
-            margin-top: 0.5rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1px solid var(--border-color);
+            background: rgba(30, 41, 59, 0.2);
+        }}
+        
+        .meta-pill.branch {{
+            color: var(--accent-secondary);
+            border-color: rgba(16, 185, 129, 0.18);
+            background: rgba(16, 185, 129, 0.05);
+        }}
+        
+        .meta-pill.date {{
+            color: var(--text-muted);
         }}
         
         /* Dashboard Layout */
         .metrics-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
             gap: 1rem;
             margin-bottom: 2.5rem;
         }}
         
         .metric-card {{
-            background: rgba(15, 23, 42, 0.5);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
+            background: rgba(17, 24, 39, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
             border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 1.25rem;
+            border-radius: 14px;
+            padding: 1.25rem 1rem;
             text-align: center;
             position: relative;
             overflow: hidden;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-            transition: transform 0.2s ease, border-color 0.2s ease;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
         }}
         
         .metric-card:hover {{
-            transform: translateY(-2px);
-            border-color: rgba(6, 182, 212, 0.3);
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
         }}
         
         .metric-card::before {{
@@ -301,43 +357,63 @@ def generate_html_report(markdown_content, avg_metrics, output_path):
         .metric-card.quality::before {{
             background: linear-gradient(90deg, #06b6d4, #0891b2);
         }}
+        .metric-card.quality:hover {{
+            border-color: rgba(6, 182, 212, 0.3);
+        }}
         
         .metric-card.trad::before {{
             background: linear-gradient(90deg, #6b7280, #374151);
+        }}
+        .metric-card.trad:hover {{
+            border-color: rgba(156, 163, 175, 0.3);
         }}
         
         .metric-card.ai-opt::before {{
             background: linear-gradient(90deg, #10b981, #059669);
         }}
+        .metric-card.ai-opt:hover {{
+            border-color: rgba(16, 185, 129, 0.3);
+        }}
         
         .metric-card.ai-real::before {{
             background: linear-gradient(90deg, #ec4899, #8b5cf6);
+        }}
+        .metric-card.ai-real:hover {{
+            border-color: rgba(236, 72, 153, 0.3);
         }}
         
         .metric-card.ai-pess::before {{
             background: linear-gradient(90deg, #ef4444, #f97316);
         }}
+        .metric-card.ai-pess:hover {{
+            border-color: rgba(239, 68, 68, 0.3);
+        }}
         
         .metric-card.multiplier::before {{
             background: linear-gradient(90deg, #8b5cf6, #3b82f6);
         }}
+        .metric-card.multiplier:hover {{
+            border-color: rgba(139, 92, 246, 0.3);
+        }}
         
         .metric-label {{
             display: block;
-            font-size: 0.72rem;
-            font-weight: 600;
+            font-size: 0.7rem;
+            font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.05em;
+            letter-spacing: 0.06em;
             color: var(--text-muted);
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.6rem;
         }}
         
         .metric-value {{
             display: block;
-            font-size: 1.6rem;
-            font-weight: 700;
-            line-height: 1.2;
-            margin-bottom: 0.4rem;
+            font-size: 1.65rem;
+            font-weight: 800;
+            line-height: 1.15;
+            margin-bottom: 0.45rem;
+            font-family: 'Outfit', sans-serif;
+            letter-spacing: -0.01em;
         }}
         
         .metric-card.quality .metric-value {{
@@ -347,7 +423,7 @@ def generate_html_report(markdown_content, avg_metrics, output_path):
         }}
         
         .metric-card.trad .metric-value {{
-            background: linear-gradient(135deg, #94a3b8 0%, #475569 100%);
+            background: linear-gradient(135deg, #9ca3af 0%, #4b5563 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }}
@@ -379,133 +455,195 @@ def generate_html_report(markdown_content, avg_metrics, output_path):
         .metric-desc {{
             font-size: 0.68rem;
             color: var(--text-muted);
-            line-height: 1.3;
+            line-height: 1.35;
         }}
         
         .report-card {{
             background: var(--card-bg);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
             border: 1px solid var(--border-color);
-            border-radius: 16px;
-            padding: 2.5rem;
-            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), 
-                        0 1px 3px rgba(255, 255, 255, 0.05) inset;
+            border-radius: 18px;
+            padding: 3rem;
+            box-shadow: 0 15px 45px -10px rgba(0, 0, 0, 0.6), 
+                        0 1px 3px rgba(255, 255, 255, 0.04) inset;
         }}
         
         /* Markdown Element Styling */
         h2 {{
+            font-family: 'Outfit', sans-serif;
             font-size: 1.6rem;
-            font-weight: 600;
+            font-weight: 700;
             color: var(--text-main);
-            margin-top: 2rem;
-            margin-bottom: 1rem;
+            margin-top: 2.5rem;
+            margin-bottom: 1.25rem;
             border-left: 4px solid var(--accent-primary);
-            padding-left: 0.75rem;
-            letter-spacing: -0.01em;
+            padding-left: 0.85rem;
+            letter-spacing: -0.015em;
+            padding-bottom: 0.1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
         }}
         
         h3 {{
+            font-family: 'Outfit', sans-serif;
             font-size: 1.25rem;
             font-weight: 600;
             color: var(--text-main);
-            margin-top: 1.5rem;
+            margin-top: 1.75rem;
             margin-bottom: 0.75rem;
         }}
         
         p {{
             color: var(--text-muted);
-            margin-bottom: 1.25rem;
-            font-size: 1.05rem;
+            margin-bottom: 1.35rem;
+            font-size: 1rem;
+            font-weight: 400;
         }}
         
-        ul, ol {{
+        /* Custom Bullet Styling */
+        ul {{
+            list-style: none;
             margin-left: 1.5rem;
-            margin-bottom: 1.25rem;
+            margin-bottom: 1.5rem;
             color: var(--text-muted);
         }}
         
-        li {{
-            margin-bottom: 0.5rem;
-            font-size: 1.05rem;
+        ul li {{
+            margin-bottom: 0.6rem;
+            font-size: 1rem;
+            position: relative;
+        }}
+        
+        ul li::before {{
+            content: '';
+            position: absolute;
+            left: -1.25rem;
+            top: 0.6rem;
+            width: 5px;
+            height: 5px;
+            background-color: var(--accent-primary);
+            border-radius: 50%;
+            box-shadow: 0 0 5px var(--accent-primary);
+        }}
+        
+        ol {{
+            margin-left: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--text-muted);
+        }}
+        
+        ol li {{
+            margin-bottom: 0.6rem;
+            font-size: 1rem;
         }}
         
         code {{
             font-family: 'Fira Code', monospace;
-            background-color: rgba(255, 255, 255, 0.06);
-            padding: 0.2rem 0.4rem;
+            background-color: rgba(6, 182, 212, 0.08);
+            padding: 0.15rem 0.35rem;
             border-radius: 4px;
-            font-size: 0.9em;
-            color: #ec4899; /* Pink accent for inline code */
+            font-size: 0.88em;
+            color: var(--accent-primary);
+            border: 1px solid rgba(6, 182, 212, 0.15);
         }}
         
         pre {{
-            background-color: #090d16;
+            background-color: #04060d;
             border: 1px solid var(--border-color);
-            border-radius: 8px;
+            border-radius: 10px;
             padding: 1.25rem;
             overflow-x: auto;
-            margin-bottom: 1.5rem;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            margin-bottom: 1.75rem;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }}
+        
+        pre::after {{
+            content: 'CODE';
+            position: absolute;
+            top: 8px;
+            right: 14px;
+            font-size: 0.65rem;
+            color: rgba(255, 255, 255, 0.2);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            letter-spacing: 0.08em;
         }}
         
         pre code {{
             background-color: transparent;
             padding: 0;
             color: #38bdf8; /* Light blue code */
-            font-size: 0.95em;
+            font-size: 0.9em;
+            border: none;
         }}
         
         blockquote {{
             border-left: 4px solid var(--accent-secondary);
-            background-color: rgba(16, 185, 129, 0.05);
-            padding: 1rem 1.5rem;
-            margin-bottom: 1.5rem;
-            border-radius: 0 8px 8px 0;
+            background: linear-gradient(90deg, rgba(16, 185, 129, 0.04) 0%, transparent 100%);
+            padding: 1.25rem 1.75rem;
+            margin: 1.75rem 0;
+            border-radius: 0 10px 10px 0;
             font-style: italic;
+            box-shadow: -4px 0 0 var(--accent-secondary);
         }}
         
         blockquote p {{
             color: var(--text-main);
             margin-bottom: 0;
+            font-size: 1.05rem;
         }}
         
+        /* Premium Responsive Table */
         table {{
             width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 1.5rem;
-            font-size: 0.95rem;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 1.5rem 0 2.25rem 0;
+            font-size: 0.92rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            background: rgba(15, 23, 42, 0.25);
         }}
         
         th, td {{
-            padding: 0.75rem 1rem;
+            padding: 0.9rem 1.2rem;
             text-align: left;
-            border-bottom: 1px solid var(--border-color);
         }}
         
         th {{
-            background-color: rgba(255, 255, 255, 0.04);
+            background-color: rgba(30, 41, 59, 0.5);
             color: var(--text-main);
             font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
         }}
         
         td {{
             color: var(--text-muted);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }}
+        
+        tr:last-child td {{
+            border-bottom: none;
         }}
         
         tr:hover td {{
             color: var(--text-main);
-            background-color: rgba(255, 255, 255, 0.01);
+            background-color: rgba(255, 255, 255, 0.015);
         }}
         
         hr {{
             border: 0;
             height: 1px;
             background: linear-gradient(to right, var(--border-color), transparent);
-            margin: 2rem 0;
+            margin: 2.5rem 0;
         }}
         
-        /* Custom highlight classes if any */
         .highlight {{
             color: var(--accent-primary);
             font-weight: 600;
@@ -513,25 +651,43 @@ def generate_html_report(markdown_content, avg_metrics, output_path):
         
         /* Subtle interactive transitions */
         .report-card:hover {{
-            box-shadow: 0 15px 35px -5px rgba(6, 182, 212, 0.08),
-                        0 0 1px rgba(255, 255, 255, 0.1) inset;
-            border-color: rgba(6, 182, 212, 0.2);
+            border-color: rgba(6, 182, 212, 0.12);
             transition: all 0.3s ease;
         }}
         
         footer.report-footer {{
             text-align: center;
-            margin-top: 3rem;
+            margin-top: 3.5rem;
             color: var(--text-muted);
-            font-size: 0.85rem;
+            font-size: 0.82rem;
+            border-top: 1px solid var(--border-color);
+            padding-top: 1.5rem;
         }}
     </style>
 </head>
 <body>
     <div class="container">
-        <header>
-            <h1>Code Quality & Effort Analysis</h1>
-            <div class="meta-tag">Generated on {datetime.now().strftime("%Y-%m-%d %H:%M")}</div>
+        <header class="app-header">
+            <div class="brand">
+                <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="18" cy="18" r="3"></circle>
+                    <circle cx="6" cy="6" r="3"></circle>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <path d="M18 15V9a4 4 0 0 0-4-4H9"></path>
+                    <line x1="6" y1="9" x2="6" y2="15"></line>
+                </svg>
+                <div class="brand-text">
+                    <h1>GitCommit<span class="highlight">Lens</span></h1>
+                    <p class="brand-sub">AI-Powered Developer Analytics</p>
+                </div>
+            </div>
+            <div class="header-meta">
+                <span class="meta-pill branch">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
+                    main
+                </span>
+                <span class="meta-pill date">{datetime.now().strftime("%Y-%m-%d %H:%M")}</span>
+            </div>
         </header>
         
         <div class="metrics-grid">
