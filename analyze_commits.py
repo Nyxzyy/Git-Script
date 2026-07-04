@@ -501,36 +501,23 @@ def print_console_summary(analysis_text):
     
     # Extract Overall Code Quality Score
     quality_score = "Not found"
-    score_patterns = [
-        r'Overall Code Quality Score:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*/\s*10)',
-        r'Overall Code Quality Rating:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*/\s*10)',
-        r'Score:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*/\s*10)',
-        r'([0-9]+(?:\.[0-9]+)?\s*/\s*10)'
-    ]
-    for pattern in score_patterns:
-        match = re.search(pattern, analysis_text, re.IGNORECASE)
-        if match:
-            quality_score = match.group(1).strip()
-            break
+    score_match = re.search(r'(?:Quality Score|Code Quality|Score).*?([0-9]+(?:\.[0-9]+)?\s*/\s*10)', analysis_text, re.IGNORECASE)
+    if not score_match:
+        # Fallback to general rating pattern
+        score_match = re.search(r'([0-9]+(?:\.[0-9]+)?\s*/\s*10)', analysis_text)
+    if score_match:
+        quality_score = score_match.group(1).strip()
             
     # Extract Total Hours
     total_hours = "Not found"
-    hour_patterns = [
-        r'Total Development Effort:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*Hours?)',
-        r'Total Estimated Effort:\s*\*?\s*(?:≈|~)?\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*Hours?)',
-        r'Total Hours:\s*\*?\s*([0-9]+(?:\.[0-9]+)?\s*Hours?)',
-        r'rounded to\s*\*+\s*([0-9]+(?:\.[0-9]+)?\s*Hours?)',
-        r'([0-9]+(?:\.[0-9]+)?\s*Hours?\s*\(total\))'
-    ]
-    for pattern in hour_patterns:
-        match = re.search(pattern, analysis_text, re.IGNORECASE)
-        if match:
-            total_hours = match.group(1).strip()
-            break
+    hours_match = re.search(r'(?:Development Effort|Estimated Effort|Total Hours|Total Hours Estimate).*?([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
+    if hours_match:
+        total_hours = hours_match.group(1).strip()
             
     print(f"Code Quality Score:      {quality_score}")
     print(f"Total Development Effort: {total_hours}")
     print("=" * 50 + "\n")
+
 
 def main():
     parser = argparse.ArgumentParser(description="Analyze recent Git commits using OpenRouter API.")
