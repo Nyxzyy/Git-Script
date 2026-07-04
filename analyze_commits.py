@@ -101,6 +101,7 @@ def sanitize_for_pdf(text):
         '\u2018': "'", '\u2019': "'",
         '\u201c': '"', '\u201d': '"',
         '\u2013': '-', '\u2014': '-',
+        '\u2011': '-',
         '\u2022': '*', '\u2026': '...',
         '\u00a0': ' ', '\u200b': '',
         '\u2713': '[CHECK]', '\u2714': '[CHECK]',
@@ -228,7 +229,8 @@ def generate_pdf_report(markdown_content, output_path):
                 col_widths = (20, 25, 25, 25, 25, 70)
                 
             try:
-                with pdf.table(col_widths=col_widths, text_align="LEFT", border_color=(220, 225, 230), line_height=5.5) as t:
+                pdf.set_draw_color(220, 225, 230)
+                with pdf.table(col_widths=col_widths, text_align="LEFT", line_height=5.5) as t:
                     # Header row
                     hdr_row = t.row()
                     pdf.set_font("helvetica", "B", 9)
