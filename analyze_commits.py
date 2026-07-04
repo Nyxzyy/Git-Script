@@ -513,6 +513,15 @@ def print_console_summary(analysis_text):
     hours_match = re.search(r'(?:Development Effort|Estimated Effort|Total Hours|Total Hours Estimate).*?([0-9]+(?:\.[0-9]+)?\s*Hours?)', analysis_text, re.IGNORECASE)
     if hours_match:
         total_hours = hours_match.group(1).strip()
+        
+    # Replace symbols/spaces to prevent console print encoding errors in Windows terminal (cp1252)
+    replacements = {
+        '\u202f': ' ', '\u200f': '', '\u200e': '', '\xa0': ' ',
+        '\u2013': '-', '\u2014': '-', '≈': '~', ' ': ' '
+    }
+    for k, v in replacements.items():
+        quality_score = quality_score.replace(k, v)
+        total_hours = total_hours.replace(k, v)
             
     print(f"Code Quality Score:      {quality_score}")
     print(f"Total Development Effort: {total_hours}")
